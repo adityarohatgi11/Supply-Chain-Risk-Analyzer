@@ -1,0 +1,376 @@
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h1>Geopolitical Risk Dashboard</h1>
+  <div>
+    <%= link_to "Fetch News", fetch_news_dashboard_index_path, method: :post, class: "btn btn-outline-primary me-2" %>
+    <%= link_to "Fetch Economic Data", fetch_economic_data_dashboard_index_path, method: :post, class: "btn btn-outline-info me-2" %>
+    <%= link_to "Run Analysis", run_analysis_dashboard_index_path, method: :post, class: "btn btn-primary me-2" %>
+    <%= link_to "Run Forecasting", run_forecasting_dashboard_index_path, method: :post, class: "btn btn-success" %>
+  </div>
+</div>
+
+<% if notice %>
+  <div class="alert alert-success alert-dismissible fade show" role="alert">
+    <%= notice %>
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+<% end %>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+  <div class="col-md-3">
+    <div class="card text-center">
+      <div class="card-body">
+        <h5 class="card-title text-primary"><%= @article_stats[:total_articles] %></h5>
+        <p class="card-text">Total Articles</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center">
+      <div class="card-body">
+        <h5 class="card-title text-success"><%= @article_stats[:processed_articles] %></h5>
+        <p class="card-text">Processed Articles</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center">
+      <div class="card-body">
+        <h5 class="card-title text-info"><%= @article_stats[:countries_with_data] %></h5>
+        <p class="card-text">Countries with Data</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center">
+      <div class="card-body">
+        <h5 class="card-title text-muted">
+          <%= @article_stats[:last_updated]&.strftime("%m/%d") || "Never" %>
+        </h5>
+        <p class="card-text">Last Updated</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <!-- Current Risk Scores -->
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Current Risk Scores (Today)</h5>
+      </div>
+      <div class="card-body">
+        <% if @latest_risk_scores.any? %>
+          <% @latest_risk_scores.each do |risk_score| %>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span><%= risk_score.country.name %></span>
+              <div class="d-flex align-items-center">
+                <div class="progress me-2" style="width: 100px; height: 20px;">
+                  <div class="progress-bar 
+                    <%= case risk_score.score
+                        when 0..30 then 'bg-success'
+                        when 30..60 then 'bg-warning'
+                        else 'bg-danger'
+                        end %>" 
+                       style="width: <%= risk_score.score %>%">
+                  </div>
+                </div>
+                <span class="badge 
+                  <%= case risk_score.score
+                      when 0..30 then 'bg-success'
+                      when 30..60 then 'bg-warning'
+                      else 'bg-danger'
+                      end %>">
+                  <%= risk_score.score.round(1) %>
+                </span>
+              </div>
+            </div>
+          <% end %>
+        <% else %>
+          <p class="text-muted">No risk scores available for today. Click "Run Analysis" to calculate risk scores.</p>
+        <% end %>
+      </div>
+    </div>
+  </div>
+
+  <!-- Risk Trend Chart -->
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Risk Trends (30 Days)</h5>
+      </div>
+      <div class="card-body">
+        <canvas id="riskTrendChart" data-controller="risk-trend" data-risk-trend-data-value='<%= @historical_data.to_json.html_safe %>' height="120"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Commodity Prices Chart -->
+<div class="row mt-4">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Commodity Prices (30 Days)</h5>
+      </div>
+      <div class="card-body">
+        <canvas id="commodityPricesChart" data-controller="commodity-prices" data-commodity-prices-data-value='<%= @commodity_prices.to_json.html_safe %>' height="120"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Forecasts Chart -->
+<div class="row mt-4">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Forecasts (Next 7 Days)</h5>
+      </div>
+      <div class="card-body">
+        <canvas id="forecastsChart" data-controller="forecasts" data-forecasts-data-value='<%= @forecasts.to_json.html_safe %>' height="120"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Job Metrics -->
+<div class="row mt-4">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">Background Job Runtimes (Last 24h)</h5>
+        <span class="spinner-border spinner-border-sm text-primary" id="jobMetricsSpinner" style="display:none"></span>
+      </div>
+      <div class="card-body">
+        <canvas id="jobMetricsChart" data-controller="job-metrics" data-job-metrics-data-value='<%= JobRun.recent(100).as_json(only: [:job_name, :duration, :status, :started_at]).to_json.html_safe %>' height="120"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- API Information -->
+<div class="row mt-4">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">API Endpoints</h5>
+      </div>
+      <div class="card-body">
+        <p class="text-muted">Access risk data programmatically via our REST API:</p>
+        <ul class="list-unstyled">
+          <li><code>GET /api/v1/risk_scores/latest</code> - Get latest risk scores for all countries</li>
+          <li><code>GET /api/v1/risk_scores/trends?days=30</code> - Get risk trends over time</li>
+          <li><code>GET /api/v1/risk_scores</code> - Get all risk scores with optional filtering</li>
+        </ul>
+        <p class="text-muted mt-3">
+          <strong>Example:</strong> 
+          <a href="/api/v1/risk_scores/latest" target="_blank" class="text-decoration-none">
+            <%= request.base_url %>/api/v1/risk_scores/latest
+          </a>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Articles -->
+<div class="row mt-4">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Recent Analyzed Articles</h5>
+      </div>
+      <div class="card-body">
+        <% if @recent_articles.any? %>
+          <div class="table-responsive">
+            <table class="table table-hover">
+              <thead>
+                <tr>
+                  <th>Country</th>
+                  <th>Title</th>
+                  <th>Sentiment</th>
+                  <th>Published</th>
+                  <th>Source</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% @recent_articles.each do |article| %>
+                  <tr>
+                    <td><%= article.country.name %></td>
+                    <td>
+                      <%= link_to article.title, article.url, target: '_blank', 
+                                  class: 'text-decoration-none' %>
+                    </td>
+                    <td>
+                      <span class="badge <%= article.sentiment_score >= 0 ? 'bg-success' : 'bg-danger' %>">
+                        <%= article.sentiment_score.round(3) %>
+                      </span>
+                    </td>
+                    <td><%= article.published_at.strftime("%m/%d %I:%M %p") %></td>
+                    <td><%= article.source %></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+        <% else %>
+          <p class="text-muted">No analyzed articles available. Fetch news and run analysis to see results.</p>
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- World Risk Map -->
+<div class="row mt-4">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Global Geopolitical Risk Map</h5>
+      </div>
+      <div class="card-body">
+        <div id="riskMap" data-controller="risk-map" style="height: 400px; width: 100%;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Leaflet.js CDN -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-sA+e2tF6A0wQwQwQwQwQwQwQwQwQwQwQwQwQwQwQwQ=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-o9N1j6kG6kG6kG6kG6kG6kG6kG6kG6kG6kG6kG6kG6k=" crossorigin=""></script>
+
+<!-- Chart.js Script -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Risk Trend Chart
+  const riskTrendChart = new Chart(document.getElementById('riskTrendChart').getContext('2d'), {
+    type: 'line',
+    data: {
+      datasets: [] // Data will be loaded via Stimulus controller
+    },
+    options: {
+      responsive: true,
+      scales: {
+        x: {
+          type: 'time',
+          time: {
+            unit: 'day'
+          }
+        },
+        y: {
+          beginAtZero: true,
+          max: 100,
+          title: {
+            display: true,
+            text: 'Risk Score'
+          }
+        }
+      },
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top'
+        }
+      }
+    }
+  });
+
+  // Commodity Prices Chart
+  const commodityPricesChart = new Chart(document.getElementById('commodityPricesChart').getContext('2d'), {
+    type: 'line',
+    data: {
+      datasets: [] // Data will be loaded via Stimulus controller
+    },
+    options: {
+      responsive: true,
+      parsing: false,
+      scales: {
+        x: { type: 'time', time: { unit: 'day' } },
+        y: { title: { display: true, text: 'Price' }, beginAtZero: false },
+      },
+      plugins: { legend: { position: 'bottom' } },
+    },
+  });
+
+  // Forecasts Chart
+  const forecastsChart = new Chart(document.getElementById('forecastsChart').getContext('2d'), {
+    type: 'line',
+    data: {
+      datasets: [] // Data will be loaded via Stimulus controller
+    },
+    options: {
+      responsive: true,
+      parsing: false,
+      scales: {
+        x: { type: 'time', time: { unit: 'day' } },
+        y: { title: { display: true, text: 'Forecast Value' }, beginAtZero: false },
+      },
+      plugins: { legend: { position: 'bottom' } },
+    },
+  });
+});
+</script>
+
+<!-- Job Metrics Script -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const metricsCanvas = document.getElementById('jobMetricsChart');
+  if (!metricsCanvas) return;
+
+  const spinner = document.getElementById('jobMetricsSpinner');
+  const colors = ['#0d6efd', '#dc3545', '#198754', '#ffc107', '#6f42c1'];
+  let metricsChart;
+
+  async function fetchMetrics() {
+    try {
+      spinner.style.display = 'inline-block';
+      const response = await fetch('/dashboard/job_metrics');
+      const data = await response.json();
+      spinner.style.display = 'none';
+
+      const grouped = {};
+      data.forEach((m) => {
+        if (m.duration === null) return;
+        if (!grouped[m.job_name]) grouped[m.job_name] = [];
+        grouped[m.job_name].push({ x: m.started_at, y: m.duration.toFixed(2) });
+      });
+
+      const datasets = Object.entries(grouped).map(([name, points], idx) => ({
+        label: name,
+        data: points,
+        borderColor: colors[idx % colors.length],
+        backgroundColor: colors[idx % colors.length] + '55',
+        tension: 0.25,
+        fill: false,
+      }));
+
+      if (!metricsChart) {
+        metricsChart = new Chart(metricsCanvas.getContext('2d'), {
+          type: 'line',
+          data: { datasets },
+          options: {
+            responsive: true,
+            parsing: false,
+            scales: {
+              x: { type: 'time', time: { unit: 'hour' } },
+              y: { title: { display: true, text: 'Duration (seconds)' }, beginAtZero: true },
+            },
+            plugins: { legend: { position: 'bottom' } },
+          },
+        });
+      } else {
+        metricsChart.data.datasets = datasets;
+        metricsChart.update();
+      }
+    } catch (e) {
+      console.error('Failed loading job metrics', e);
+    }
+  }
+
+  fetchMetrics();
+  setInterval(fetchMetrics, 15000);
+});
+</script>

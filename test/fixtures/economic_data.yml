@@ -1,0 +1,13 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+
+one:
+  country: one
+  indicator: MyString
+  value: 9.99
+  year: 1
+
+two:
+  country: two
+  indicator: MyString
+  value: 9.99
+  year: 1

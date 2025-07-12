@@ -1,0 +1,67 @@
+{
+  "rules": [
+    {
+      "rule": "about_project",
+      "description": "A high-level overview of the project's purpose, architecture, and technology stack. Refer to this rule for the big picture.",
+      "guidelines": [
+        "Project Name: Geopolitical Risk Forecaster for Supply Chains.",
+        "Goal: Create a web application that quantifies geopolitical risk per country using news and economic data, and forecasts its impact on commodity prices.",
+        "Architecture: A Ruby on Rails monolith that orchestrates data collection and AI/ML model execution. Python is used for all data science and modeling tasks, executed via background jobs.",
+        "Primary Tech Stack: Ruby on Rails (backend), Python (AI/ML), PostgreSQL (database), Sidekiq/Redis (background jobs), Hotwire/Stimulus (frontend), Chart.js/Leaflet.js (visualizations).",
+        "Deployment: The target deployment is an integrated PaaS like Heroku, supporting a web process, a worker process, and database/Redis add-ons."
+      ]
+    },
+    {
+      "rule": "directory_structure",
+      "description": "Defines the canonical directory structure for key components. Adhere to this structure when creating new files.",
+      "guidelines": [
+        "Rails Models: `app/models/` (e.g., `country.rb`)",
+        "Rails Controllers: `app/controllers/` (e.g., `countries_controller.rb`)",
+        "Sidekiq Workers: `app/workers/` (e.g., `news_ingestion_worker.rb`)",
+        "Frontend JS: `app/javascript/controllers/` for all Stimulus controllers.",
+        "API Clients: `lib/api_clients/` for classes that wrap external APIs (GDELT, World Bank, etc.).",
+        "Python Scripts & ML Models: ALL Python code MUST reside in a dedicated root directory named `python_scripts/`. This keeps the AI/ML logic separate from the Rails application logic.",
+        "Python Environment: The Python virtual environment MUST be located at `python_scripts/venv/` and should be git-ignored."
+      ]
+    },
+    {
+      "rule": "background_jobs",
+      "description": "Rules for handling long-running, asynchronous tasks. This is critical for application performance.",
+      "guidelines": [
+        "Golden Rule: ANY task that communicates with an external API, performs a database query taking more than 500ms, or runs a Python script MUST be executed in a Sidekiq worker, not in a web request (controller action).",
+        "Idempotency: Design workers to be idempotent. If a worker fails and re-runs, it should not duplicate data.",
+        "Orchestration: Ruby/Sidekiq's role is to *orchestrate* the AI/ML work. A worker should prepare the data, then call a Python script to perform the actual computation.",
+        "Invoking Python: Use `system(\"source python_scripts/venv/bin/activate && python python_scripts/script_name.py [args]\")` from within a Sidekiq worker to run a Python script."
+      ]
+    },
+    {
+      "rule": "python_ml_integration",
+      "description": "Defines the contract between the Ruby on Rails application and the Python AI/ML scripts.",
+      "guidelines": [
+        "Separation of Concerns: Python scripts are responsible for heavy computation: sentiment analysis, keyword extraction, model training (VAR), and forecasting. Ruby is responsible for everything else.",
+        "Data Exchange: Python scripts should read data directly from the PostgreSQL database and write their results (risk scores, forecasts) back to the database. Do not pass large amounts of data via command-line arguments.",
+        "Dependencies: All Python package dependencies MUST be listed in `python_scripts/requirements.txt`. Use `pip freeze > python_scripts/requirements.txt` to keep it updated.",
+        "Database Access: Use the `psycopg2` library in Python to connect to the PostgreSQL database. Connection details should be passed from Rails or read from environment variables."
+      ]
+    },
+    {
+      "rule": "frontend_development",
+      "description": "Guidelines for building the user interface to ensure a modern, interactive experience.",
+      "guidelines": [
+        "Default to Hotwire: Use Turbo Streams and Turbo Frames for UI updates to avoid writing custom AJAX. The goal is a responsive single-page feel with minimal custom JavaScript.",
+        "Use Stimulus for Interactivity: All custom JavaScript logic, especially for integrating third-party libraries like Chart.js and Leaflet.js, MUST be encapsulated in Stimulus controllers.",
+        "Data for Frontend: Rails controllers should pass pre-calculated data to the views. The frontend should be 'dumb' and only responsible for rendering data, not calculating it."
+      ]
+    },
+    {
+      "rule": "testing_policy",
+      "description": "Guidelines for ensuring the application is reliable and robust.",
+      "guidelines": [
+        "Rails Backend: Use RSpec. Write model specs for validations and associations. Write request specs to test controller logic and API responses.",
+        "Sidekiq Workers: Test workers to ensure they enqueue jobs correctly. For complex workers, test the underlying service objects they call.",
+        "Python Scripts: Write unit tests for critical functions within Python scripts, especially those performing calculations or data transformations. Use the `pytest` framework.",
+        "API Clients: Write tests for the API client classes in `lib/` to ensure they correctly parse responses. Use VCR or a similar gem to record and replay HTTP interactions."
+      ]
+    }
+  ]
+} 

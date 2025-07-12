@@ -1,0 +1,12 @@
+import RiskTrendController from './controllers/risk_trend_controller';
+import CommodityPricesController from './controllers/commodity_prices_controller';
+import ForecastsController from './controllers/forecasts_controller';
+import JobMetricsController from './controllers/job_metrics_controller';
+import RiskMapController from './controllers/risk_map_controller';
+import { Application } from 'stimulus';
+window.Stimulus = Application.start();
+window.Stimulus.register('risk-trend', RiskTrendController);
+window.Stimulus.register('commodity-prices', CommodityPricesController);
+window.Stimulus.register('forecasts', ForecastsController);
+window.Stimulus.register('job-metrics', JobMetricsController);
+window.Stimulus.register('risk-map', RiskMapController);

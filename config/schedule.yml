@@ -1,0 +1,26 @@
+# Scheduled jobs for Geopolitical Risk Forecaster
+# Format: job_name: { cron: 'cron_expression', class: 'WorkerClass' }
+
+# Fetch news articles every 4 hours
+news_ingestion:
+  cron: "0 */4 * * *"
+  class: "NewsIngestionWorker"
+  description: "Fetch latest news articles from GDELT API"
+
+# Run sentiment analysis and risk calculation every 6 hours
+risk_calculation:
+  cron: "30 */6 * * *"
+  class: "RiskCalculationWorker"
+  description: "Analyze sentiment and calculate risk scores"
+
+# Fetch economic data daily at 2 AM
+economic_data_ingestion:
+  cron: "0 2 * * *"
+  class: "EconomicDataWorker"
+  description: "Fetch economic indicators from World Bank API"
+
+# Run forecasting model daily at 3 AM
+forecasting:
+  cron: "0 3 * * *"
+  class: "ForecastingWorker"
+  description: "Generate commodity price forecasts using VAR model" 
